@@ -1,0 +1,29 @@
+# Bundle Protocol (RFC 5050) Conformance Review
+
+I have reviewed the `src/bundle-protocol` module's implementation against **RFC 5050**. Overall, the architecture is solidly based on the RFC and nicely utilizes ns-3 paradigms. Here are my findings:
+
+### 1. Bundle Processing and Formats (§4)
+- **Primary Block (`bp-header.h`, `bp-header.cc`)**: Accurately modeled. Supports Version 6, SDNV encoding for variable-length integers, and correctly handles the Dictionary for Endpoint IDs (Source, Destination, ReportTo, Custodian).
+- **Processing Control Flags (§4.2)**: Fully defined (`BpFlags` namespace), including priority, fragmentation rules, and status report requests.
+- *Deviation/Missing*: The implementation of Extension Blocks and Payload Blocks as standalone structured entities seems simplified. The payload is tightly coupled as an ns-3 `Packet`. This is sufficient for simulation but differs from a strict block-by-block serialization.
+
+### 2. Bundle Protocol Agent Behavior (§5)
+- **Procedures**: The `BpAgent` state machine strictly follows the RFC steps:
+  - `SendBundle` (§5.2)
+  - `DoDispatch` (§5.3)
+  - `DoForward` (§5.4)
+  - `DoLocalDeliver` (§5.7)
+  - `DoDelete` / Expiry Sweep (§5.13 / §5.5)
+- **Retention Constraints (§3.1)**: Accurately implemented via bitmasks (`RC_DISPATCH_PENDING`, `RC_FORWARD_PENDING`, `RC_CUSTODY_ACCEPTED`).
+
+### 3. Custody Transfer and Admin Records (§6)
+- **Custody Transfer**: The agent correctly requests and accepts custody. However, the generation of Custody Signals and Status Reports is incomplete. 
+- *Deviation*: `BpAgent::GenerateCustodySignal` currently only logs the event. To fully comply with §6.1.2, it needs to construct an actual Administrative Record bundle and dispatch it back to the current custodian.
+
+### 4. Routing Integration (CGR)
+- The routing abstraction (`DtnRoutingBase` and `CgrAdapter`) is very well designed. It correctly isolates the BPA from the routing algorithm.
+- **Current State**: `CgrAdapter::ComputeRoutes` currently uses a **1-hop stub** for direct neighbor delivery.
+- **Next Steps for CGR**: You will need to wire your actual CGR logic into the `TODO: CALL YOUR CGR MODULE HERE` section in `bp-cgr-adapter.cc`, making use of `destNodeId` and `bundleDeadline`. Notification hooks (`NotifyForwardingSuccess`/`Failure`) are also ready to be wired to update CGR's contact graph volume estimates.
+
+### Summary
+The module is an excellent simulation-oriented skeleton for RFC 5050. The compilation errors have been completely fixed and the module successfully builds. The next major step is simply wiring your CGR implementation into `bp-cgr-adapter.cc`.

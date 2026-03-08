@@ -1,0 +1,18 @@
+# ns-3 build artifacts
+build/
+cmake-cache/
+.lock-*
+*.pyc
+__pycache__/
+
+# Compiled objects
+*.o
+*.so
+*.a
+*.d
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
