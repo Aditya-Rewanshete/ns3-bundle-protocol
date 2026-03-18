@@ -70,54 +70,48 @@ CgrAdapter::ComputeRoutes(BundlePtr bundle, const EndpointId& localEid)
                  << " deadline=" << bundleDeadline
                  << " size=" << bundleSize << " bytes");
 
-    // ════════════════════════════════════════════════════════════════════════
-    // TODO: CALL YOUR CGR MODULE HERE
-    //
-    // Replace the stub block below with a call to your CGR engine, e.g.:
-    //
-    //   NS_ASSERT_MSG(m_cgr, "CgrAdapter: CGR engine not set");
-    //
-    //   auto cgrRoutes = m_cgr->ComputeRoutes(
-    //       localNodeId,    // source
-    //       destNodeId,     // destination
-    //       bundleDeadline, // deadline in sim seconds
-    //       bundleSize      // payload bytes
-    //   );
-    //
-    //   for (auto& cr : cgrRoutes)
-    //   {
-    //       RouteEntry re;
-    //       re.nextHopNodeId = cr.nextHopNodeId;
-    //       re.nextHopEid    = NodeIdToEid(cr.nextHopNodeId);
-    //       re.claName       = m_defaultClaName;
-    //       re.earliestTx    = Seconds(cr.earliestTxTime);   // adjust field name
-    //       re.deadline      = Seconds(cr.arrivalTime);       // adjust field name
-    //       re.confidence    = cr.confidence;
-    //       re.hopCount      = cr.hopCount;
-    //       if (re.IsValid()) routes.push_back(re);
-    //   }
-    //
-    // ════════════════════════════════════════════════════════════════════════
+    NS_ASSERT_MSG(m_cgr, "CgrAdapter: CGR engine not set");
 
-    // ── STUB: direct one-hop route (used until real CGR is wired in) ─────────
-    // Delivers to destination if it is a direct neighbour.
+    uint32_t sourceNodeId = localNodeId;
+    for (auto& [nodeId, eid] : m_nodeEidMap)
     {
-        EndpointId nhEid = NodeIdToEid(destNodeId);
-        if (!nhEid.IsNull())
+        if (eid == bundle->GetSource()) { sourceNodeId = nodeId; break; }
+    }
+
+    cgr::Bundle cgrBundle;
+    cgrBundle.source_node   = sourceNodeId;
+    cgrBundle.dest_node     = destNodeId;
+    cgrBundle.size          = bundleSize;
+    cgrBundle.creation_time = nowSeconds;
+    cgrBundle.ttl           = bundleDeadline - nowSeconds;
+    cgrBundle.priority      = cgr::BundlePriority::NORMAL;
+    cgrBundle.is_critical   = false;
+
+    auto result = m_cgr->compute_route(cgrBundle, nowSeconds);
+
+    if (result.route_found)
+    {
+        for (const auto& hop : result.proximate_nodes)
         {
-            RouteEntry re;
-            re.nextHopNodeId = destNodeId;
-            re.nextHopEid    = nhEid;
-            re.claName       = m_defaultClaName;
-            re.earliestTx    = Simulator::Now();
-            re.deadline      = Seconds(bundleDeadline);
-            re.confidence    = 1.0;
-            re.hopCount      = 1;
-            routes.push_back(re);
-            NS_LOG_DEBUG("CgrAdapter STUB: one-hop route to " << nhEid);
+            EndpointId nhEid = NodeIdToEid(hop.proximate_node);
+            if (!nhEid.IsNull())
+            {
+                RouteEntry re;
+                re.nextHopNodeId = hop.proximate_node;
+                re.nextHopEid    = nhEid;
+                re.claName       = m_defaultClaName;
+                re.earliestTx    = Seconds(nowSeconds); // CGR doesn't currently return this easily, use now
+                re.deadline      = Seconds(hop.proj_delivery);
+                re.confidence    = 1.0;
+                re.hopCount      = hop.network_distance;
+                routes.push_back(re);
+            }
         }
     }
-    // ─── END STUB ─────────────────────────────────────────────────────────────
+    //     else
+    // {
+    //     NS_LOG_DEBUG("CgrAdapter: No route found by CGR!");
+    // }
 
     return routes;
 }
@@ -130,14 +124,7 @@ CgrAdapter::NotifyForwardingSuccess(BundlePtr bundle, const RouteEntry& route)
     NS_LOG_DEBUG("CgrAdapter: forwarding success for " << bundle->GetIdentityKey()
                  << " via " << route.nextHopEid);
 
-    // ════════════════════════════════════════════════════════════════════════
-    // TODO: inform your CGR engine that this forwarding succeeded.
-    // This allows CGR to update contact volume/capacity estimates.
-    //
-    //   if (m_cgr)
-    //       m_cgr->NotifySuccess(m_node->GetId(), route.nextHopNodeId,
-    //                            bundle->GetPayloadSize());
-    // ════════════════════════════════════════════════════════════════════════
+    // No-op for now unless CGR engine needs volume tracking
 }
 
 void
@@ -146,12 +133,9 @@ CgrAdapter::NotifyForwardingFailure(BundlePtr bundle, const RouteEntry& route)
     NS_LOG_WARN("CgrAdapter: forwarding failed for " << bundle->GetIdentityKey()
                 << " via " << route.nextHopEid);
 
-    // ════════════════════════════════════════════════════════════════════════
-    // TODO: inform your CGR engine that this forwarding failed.
-    //
-    //   if (m_cgr)
-    //       m_cgr->NotifyFailure(m_node->GetId(), route.nextHopNodeId);
-    // ════════════════════════════════════════════════════════════════════════
+    // Can optionally exclude neighbors on failure
+    // if (m_cgr)
+    //     m_cgr->add_excluded_neighbor(bundle->GetDestinationNodeId(), route.nextHopNodeId);
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────

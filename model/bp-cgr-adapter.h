@@ -59,9 +59,8 @@
 #include <vector>
 #include <string>
 
-// ── TODO: include your CGR module header ────────────────────────────────────
-// #include "cgr/cgr-engine.h"
-// ────────────────────────────────────────────────────────────────────────────
+#include "ns3/cgr_engine.h"
+#include <memory>
 
 namespace ns3 {
 namespace dtn {
@@ -74,9 +73,7 @@ public:
     CgrAdapter();
     ~CgrAdapter() override = default;
 
-    // ── TODO: add a setter for your CGR engine object ───────────────────────
-    // void SetCgrEngine(Ptr<CgrEngine> cgr) { m_cgr = cgr; }
-    // ────────────────────────────────────────────────────────────────────────
+    void SetCgrEngine(std::shared_ptr<cgr::CgrEngine> cgr) { m_cgr = cgr; }
 
     /**
      * \brief Set the CLA name to use for all CGR routes.
@@ -118,9 +115,7 @@ private:
     std::string                        m_defaultClaName {"ltp"};
     std::map<uint32_t, EndpointId>     m_nodeEidMap;
 
-    // ── TODO: add your CGR engine member ───────────────────────────────────
-    // Ptr<CgrEngine> m_cgr;
-    // ────────────────────────────────────────────────────────────────────────
+    std::shared_ptr<cgr::CgrEngine> m_cgr;
 };
 
 } // namespace dtn
