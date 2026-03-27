@@ -44,7 +44,7 @@ build_lib(
         ${libapplications}
         ${libpoint-to-point}
         ${libcsma}
-        ${libcgr}
+        ${libns3-cgr}
 )
 
 
